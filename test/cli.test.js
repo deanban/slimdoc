@@ -495,3 +495,23 @@ test('a deck is refused for in-place rewriting', async () => {
   assert.equal(code, 1);
   assert.match(stderr, /refusing to rewrite a pptx file in place/);
 });
+
+test('text passed as an argument is reported as text, not echoed back whole', async () => {
+  const hint = /no such file — arguments are file names; to clean text, pipe it in/;
+  const long = `Run these two in parallel\n  │ ${'and report the score. '.repeat(40)}`;
+  for (const arg of [long, 'x'.repeat(5000), 'summarise this for me', 'please summarise notes.md', 'first line\nsee notes.md']) {
+    const { code, stdout, stderr } = await cli([arg]);
+    assert.equal(code, 1);
+    assert.equal(stdout, '');
+    assert.match(stderr, hint);
+    assert.ok(stderr.length < 300, `stderr is ${stderr.length} chars`);
+  }
+});
+
+test('a missing file with no spaces in its name keeps the plain message', async () => {
+  for (const arg of ['missing.docx', 'missing']) {
+    const { code, stderr } = await cli([arg]);
+    assert.equal(code, 1);
+    assert.equal(stderr, `slimdoc: ${arg}: no such file\n`);
+  }
+});
