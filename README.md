@@ -13,7 +13,7 @@ text into clean, token-cheap input for an LLM.
 [![license](https://img.shields.io/npm/l/slimdoc?color=blue)](LICENSE)
 
 ```bash
-npx slimdoc report.docx | pbcopy
+npx slimdoc report.docx -C   # cleaned text, ready to paste
 ```
 
 </div>
@@ -21,6 +21,54 @@ npx slimdoc report.docx | pbcopy
 Out go the embedded avatars, the footer repeated on every page, and the 80 spaces of layout
 padding. What is left is the text you actually wanted, in an order a model can work with, which
 leaves more of the context window for the job itself.
+
+## Quick start
+
+You need Node 22 or newer. There is nothing to install first: `npx` fetches `slimdoc` and runs it.
+
+**Clean text you copied.** Copy the text, run this, then paste:
+
+```bash
+npx slimdoc -c -C
+```
+
+`-c` reads the clipboard and `-C` puts the result back. If the run fails, your clipboard is left as
+it was. On Linux this needs `wl-clipboard`, `xclip`, or `xsel`.
+
+**Clean a file.** Send the result to the clipboard or to a new file:
+
+```bash
+npx slimdoc report.docx -C
+npx slimdoc report.docx -o report.md
+```
+
+**Clean several files.** Each one becomes a Markdown file in `clean/`:
+
+```bash
+npx slimdoc *.docx -D clean/
+```
+
+> **Arguments are file names, not text.** `npx slimdoc "my long prompt"` looks for a file called
+> `my long prompt`. To clean text, copy it and use `-c`, or pipe it in.
+
+If you use it often, install it once and drop the `npx`, as the rest of this page does. `slim` works
+as a shorter name.
+
+```bash
+npm install -g slimdoc
+```
+
+## More examples
+
+```bash
+slimdoc notes.docx                    # print the result instead of saving it
+cat notes.txt | slimdoc > clean.txt   # use it in a pipeline
+slimdoc meeting.docx -t -s            # tidy a transcript and show the savings
+slimdoc deck.pptx --chart-data        # include the numbers behind charts
+slimdoc report.pdf --pages 3-7        # send only the pages that matter
+slimdoc report.pdf --section-headings # keep page boundaries visible
+slimdoc notes.docx --json             # text, stats and warnings for a script
+```
 
 ## Token-saving scorecard
 
@@ -35,35 +83,78 @@ leaves more of the context window for the job itself.
 These figures measure reduction only, not extraction fidelity. They come from the project
 scorecard, and your documents will vary.
 
-## Usage
+## Formats
+
+First-class inputs:
+
+| Kind | Extensions |
+|---|---|
+| Word | `.docx` |
+| PowerPoint | `.pptx`, `.pptm`, `.potx` |
+| PDF | `.pdf` |
+| Web and rich text | `.html`, `.htm`, `.rtf` |
+| Text-shaped | `.md`, `.markdown`, `.mdx`, `.txt`, `.text`, `.log`, `.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, and other valid UTF-8 or UTF-16 text |
+
+Detection uses magic bytes as well as the extension, so extensionless files and binary input piped
+through stdin still work.
+
+Legacy or out-of-scope formats are refused with a useful conversion route. Re-save `.doc` and
+`.ppt` as `.docx` and `.pptx`, export `.xls` and `.xlsx` as CSV, and export Keynote or
+OpenDocument presentations as PPTX or PDF.
+
+Resource limits are on by default: 100 MB input, 500 selected pages, bounded ZIP inflation, and
+bounded PDF items per page. The stdin and clipboard paths enforce the same input limit while data
+arrives, instead of buffering an unlimited payload first.
+
+There are three runtime dependencies: `mammoth` for Word, `unpdf` for PDF, and `saxes` for OOXML.
+They load only when the format needs them, so cleaning a Markdown or text file does not pay to
+initialize document readers it will never use.
+
+## Pick a cleanup level
+
+| | `--safe` | `--balanced` (default) | `--aggressive` |
+|---|:---:|:---:|:---:|
+| whitespace, invisible characters, media | yes | yes | yes |
+| ASCII punctuation and paragraph unwrapping | no | yes | yes |
+| remove Markdown decoration and emoji | no | no | yes |
+
+`--safe` is the light touch and `--balanced` is the useful default. `--aggressive` keeps the words
+but drops emphasis markers, link URLs, heading hashes, and emoji to squeeze harder.
+
+You can override every individual behavior, and every flag has a `--no-` counterpart:
 
 ```bash
-slimdoc notes.docx                    # clean it; print Markdown to stdout
-slimdoc *.md --out-dir clean/         # process a folder's worth of files
-pbpaste | slimdoc | pbcopy            # clean whatever is on the clipboard
-slimdoc -c -C                         # same workflow, no pipes
-slimdoc meeting.docx -t -s            # tidy a transcript and show the savings
-slimdoc deck.pptx --chart-data        # include the numbers behind charts
-slimdoc report.pdf --pages 3-7        # send only the pages that matter
-slimdoc report.pdf --section-headings # keep page boundaries visible
+slimdoc notes.md --aggressive --no-strip-emoji
+slimdoc page.html --safe --unwrap --ascii
 ```
 
-Input can come from files, piped stdin, or the system clipboard. Output can go to stdout, a file,
-a directory, the clipboard, or JSON. That makes `slimdoc` useful at a terminal, inside a script,
-and as a small preprocessing step in a larger LLM pipeline.
+## Your files stay yours
 
-## What you get
+The default is non-destructive. `slimdoc` writes to stdout and leaves the source file exactly
+where it found it.
 
-- Cleaner context, because images, base64 payloads, document chrome, invisible characters,
-  excessive whitespace, and repeated page or slide furniture are all removed.
-- Structure that survives. Tables remain tables, lists remain lists, code keeps its exact
-  whitespace, and pages and slides stay separate while they are cleaned.
-- Less manual prep. Point it at the file you already have; there is no copy-paste cleanup ritual
-  and no intermediate conversion step.
-- Control when you need it. Select pages, include hidden slide content, pull chart series,
-  preserve section labels, or choose how aggressively to compact the text.
-- Receipts. `--stats` shows before-and-after characters, lines, bytes, and estimated tokens, and
-  extraction warnings say what was omitted or approximated.
+| Command | What happens to the original |
+|---|---|
+| `slimdoc notes.md` | untouched; result goes to stdout |
+| `slimdoc notes.md -o clean.md` | untouched; a new file is created |
+| `slimdoc *.docx -D clean/` | untouched; one Markdown file per input |
+| `slimdoc notes.md -C` | untouched; result goes to the clipboard |
+| `slimdoc notes.md -w` | **overwritten in place** |
+
+`--write` is the only destructive option, and it refuses formats that in-place rewriting would
+corrupt:
+
+```console
+$ slimdoc report.docx -w
+slimdoc: report.docx: refusing to rewrite a docx file in place — use --out-dir
+```
+
+The output is Markdown text, never a Word, PowerPoint, or PDF file. For the same reason, `--out`
+rejects binary-looking targets such as `clean.docx` instead of creating a file Word cannot open.
+
+Batch output is collision-safe. `a/report.pdf` and `b/report.pdf` become `clean/report.md` and
+`clean/b-report.md`, and names that differ only by case are treated as collisions on macOS and
+Windows too. Nothing is silently overwritten.
 
 ## Documents, handled on their own terms
 
@@ -188,88 +279,6 @@ reported.
 Code blocks are never cleaned internally, in any preset. Indentation stays exact and inline code
 keeps its backticks. If a code sample contains its own Markdown fence, `slimdoc` automatically
 uses a longer outer fence so the block remains valid.
-
-## Pick a cleanup level
-
-| | `--safe` | `--balanced` (default) | `--aggressive` |
-|---|:---:|:---:|:---:|
-| whitespace, invisible characters, media | yes | yes | yes |
-| ASCII punctuation and paragraph unwrapping | no | yes | yes |
-| remove Markdown decoration and emoji | no | no | yes |
-
-`--safe` is the light touch and `--balanced` is the useful default. `--aggressive` keeps the words
-but drops emphasis markers, link URLs, heading hashes, and emoji to squeeze harder.
-
-You can override every individual behavior, and every flag has a `--no-` counterpart:
-
-```bash
-slimdoc notes.md --aggressive --no-strip-emoji
-slimdoc page.html --safe --unwrap --ascii
-```
-
-## Your files stay yours
-
-The default is non-destructive. `slimdoc` writes to stdout and leaves the source file exactly
-where it found it.
-
-| Command | What happens to the original |
-|---|---|
-| `slimdoc notes.md` | untouched; result goes to stdout |
-| `slimdoc notes.md -o clean.md` | untouched; a new file is created |
-| `slimdoc *.docx -D clean/` | untouched; one Markdown file per input |
-| `slimdoc notes.md -C` | untouched; result goes to the clipboard |
-| `slimdoc notes.md -w` | **overwritten in place** |
-
-`--write` is the only destructive option, and it refuses formats that in-place rewriting would
-corrupt:
-
-```console
-$ slimdoc report.docx -w
-slimdoc: report.docx: refusing to rewrite a docx file in place — use --out-dir
-```
-
-The output is Markdown text, never a Word, PowerPoint, or PDF file. For the same reason, `--out`
-rejects binary-looking targets such as `clean.docx` instead of creating a file Word cannot open.
-
-Batch output is collision-safe. `a/report.pdf` and `b/report.pdf` become `clean/report.md` and
-`clean/b-report.md`, and names that differ only by case are treated as collisions on macOS and
-Windows too. Nothing is silently overwritten.
-
-## Install
-
-```bash
-npm install -g slimdoc      # then: slimdoc file.docx
-npx slimdoc file.docx       # or run it without installing
-```
-
-Requires Node 22 or newer. A global install also provides `slim` as a shorter alias.
-
-There are three runtime dependencies: `mammoth` for Word, `unpdf` for PDF, and `saxes` for OOXML.
-They load only when the format needs them, so cleaning a Markdown or text file does not pay to
-initialize document readers it will never use.
-
-## Formats
-
-First-class inputs:
-
-| Kind | Extensions |
-|---|---|
-| Word | `.docx` |
-| PowerPoint | `.pptx`, `.pptm`, `.potx` |
-| PDF | `.pdf` |
-| Web and rich text | `.html`, `.htm`, `.rtf` |
-| Text-shaped | `.md`, `.markdown`, `.mdx`, `.txt`, `.text`, `.log`, `.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, and other valid UTF-8 or UTF-16 text |
-
-Detection uses magic bytes as well as the extension, so extensionless files and binary input piped
-through stdin still work.
-
-Legacy or out-of-scope formats are refused with a useful conversion route. Re-save `.doc` and
-`.ppt` as `.docx` and `.pptx`, export `.xls` and `.xlsx` as CSV, and export Keynote or
-OpenDocument presentations as PPTX or PDF.
-
-Resource limits are on by default: 100 MB input, 500 selected pages, bounded ZIP inflation, and
-bounded PDF items per page. The stdin and clipboard paths enforce the same input limit while data
-arrives, instead of buffering an unlimited payload first.
 
 ## Options
 
