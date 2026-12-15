@@ -30,6 +30,8 @@ export interface CleanOptions {
   unescapeMarkdown: boolean;
   /** Drop images, avatars, data: URIs and orphaned base64 blobs. */
   stripMedia: boolean;
+  /** Drop the `│` margin a terminal box leaves on every line copied out of it. */
+  stripBorders: boolean;
   /** Run the meeting-transcript tidy pass. */
   transcript: boolean;
 }
@@ -51,6 +53,7 @@ export const PRESETS: Record<Preset, CleanOptions> = {
     compactTables: false,
     unescapeMarkdown: false,
     stripMedia: true,
+    stripBorders: false,
     transcript: false,
   },
   balanced: {
@@ -69,6 +72,7 @@ export const PRESETS: Record<Preset, CleanOptions> = {
     compactTables: true,
     unescapeMarkdown: true,
     stripMedia: true,
+    stripBorders: true,
     transcript: false,
   },
   aggressive: {
@@ -87,6 +91,7 @@ export const PRESETS: Record<Preset, CleanOptions> = {
     compactTables: true,
     unescapeMarkdown: true,
     stripMedia: true,
+    stripBorders: true,
     transcript: false,
   },
 };

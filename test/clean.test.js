@@ -541,3 +541,48 @@ test('a 5 MB document is cleaned in well under five seconds', () => {
   assert.ok(out.length < input.length / 2);
   assert.ok(elapsedMs < 5000, `took ${elapsedMs.toFixed(0)}ms`);
 });
+
+test('the margin of a terminal box is dropped, and its empty lines become paragraph breaks', () => {
+  const boxed = [
+    'Run these two in parallel, on separate',
+    '  │ ports:',
+    '  │',
+    '  │ 1. First task, which is long enough',
+    '  │ to wrap',
+    '  │ 2. Second task',
+  ].join('\n');
+  const expected = [
+    'Run these two in parallel, on separate ports:',
+    '',
+    '1. First task, which is long enough to wrap',
+    '2. Second task',
+    '',
+  ].join('\n');
+  assert.equal(clean(boxed), expected);
+  assert.equal(clean(`  │ ${boxed}`), expected, 'first line bordered too');
+  assert.equal(clean(boxed.replaceAll('\n', '\r\n')), expected, 'CRLF');
+  assert.equal(clean(expected), expected, 'not idempotent');
+  assert.equal(clean(boxed, { stripBorders: false }).split('│').length, 6);
+  assert.equal(clean(boxed, { preset: 'safe' }).split('│').length, 6);
+});
+
+test('code behind a margin is still protected as code', () => {
+  assert.equal(clean('Run:\n│ ```sh\n│ a   b\n│   c\n│ ```\n'), 'Run:\n```sh\na   b\n  c\n```\n');
+});
+
+test('a │ that is content is never dropped', () => {
+  const cases = {
+    tree: 'src\n├── a\n│   ├── b\n│   └── c\n└── d\n',
+    'tree fragment': 'src\n│   ├── b\n│   └── c\n',
+    table: '│ a │ b │\n│ c │ d │\n│ e │ f │\n',
+    box: '┌─────┐\n│ API │\n│ svc │\n└─────┘\n',
+    prose: 'The │ character\nis a box glyph\n│ like this\n',
+    'indented code': 'Intro\n\n    │ a\n    │ b\n',
+    'fenced code': '```\n│ a\n│ b\n```\n',
+    'one line': 'Intro\n│ a\n',
+  };
+  const bars = (s) => s.split('│').length;
+  for (const [name, input] of Object.entries(cases)) {
+    for (const preset of PRESETS) assert.equal(bars(clean(input, { preset })), bars(input), `${name}, ${preset}`);
+  }
+});

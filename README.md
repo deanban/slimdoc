@@ -75,6 +75,8 @@ The everyday cleanup is deliberately boring, and very effective.
 stray control codes, trailing whitespace, tabs, runs of spaces, and stacks of blank lines. In the
 default `--balanced` mode it also normalizes smart punctuation to ASCII, unwraps hard-wrapped
 prose, compacts Markdown tables, and removes pointless backslash escapes left by Word conversion.
+Text copied out of a terminal box loses its `│` margin; tables, trees, and diagrams drawn with the
+same character are left alone.
 
 HTML gets a little more care. Scripts, styles, media containers, and raw markup go away, while
 links, lists, headings, emphasis, tables, inline code, and fenced code survive. Meaningful image
@@ -289,7 +291,7 @@ Fine control (every flag has a --no- counterpart)
       --unwrap             --ascii              --strip-markdown
       --strip-emoji        --preserve-code      --compact-tables
       --normalize-unicode  --unescape-markdown  --no-strip-media
-      --max-blank-lines <n>                     --keep-tabs
+      --no-strip-borders   --max-blank-lines <n>  --keep-tabs
 Documents
   -t, --transcript        tidy a meeting transcript
       --pages <range>     3-7,12 — pages (PDF) or slides (PPTX)

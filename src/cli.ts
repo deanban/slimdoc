@@ -43,6 +43,7 @@ Fine control (override the preset; every flag has a --no- counterpart)
       --max-blank-lines <n>
       --keep-tabs         alias for --no-tabs-to-spaces
       --no-strip-media    keep images / avatars / data: URIs (they are dropped by default)
+      --no-strip-borders  keep the │ margin on text copied from a terminal box
 Documents
   -t, --transcript        tidy a meeting transcript: drop per-line timestamps and
                           join/leave noise, merge consecutive turns by one speaker
