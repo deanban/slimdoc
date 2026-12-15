@@ -31,6 +31,7 @@ const CLEAN_FLAGS: Record<string, BooleanCleanKey> = {
   'normalize-unicode': 'normalizeUnicode',
   'unescape-markdown': 'unescapeMarkdown',
   'strip-media': 'stripMedia',
+  'strip-borders': 'stripBorders',
   'tabs-to-spaces': 'tabsToSpaces',
   transcript: 'transcript',
 };

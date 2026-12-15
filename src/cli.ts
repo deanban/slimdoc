@@ -43,6 +43,7 @@ Fine control (override the preset; every flag has a --no- counterpart)
       --max-blank-lines <n>
       --keep-tabs         alias for --no-tabs-to-spaces
       --no-strip-media    keep images / avatars / data: URIs (they are dropped by default)
+      --no-strip-borders  keep the │ margin on text copied from a terminal box
 Documents
   -t, --transcript        tidy a meeting transcript: drop per-line timestamps and
                           join/leave noise, merge consecutive turns by one speaker
@@ -70,6 +71,25 @@ function inputErrorMessage(e: unknown): string {
   if (code === 'EISDIR') return 'is a directory';
   if (code === 'EACCES') return 'permission denied';
   return messageOf(e);
+}
+
+/**
+ * True when a failed file argument may have been the document itself, quoted on
+ * the command line. Consulted only after the read failed, so a real file with an
+ * odd name never reaches it. A missing `My Report.docx` does, which is why the
+ * message still says "no such file".
+ */
+function looksLikeText(arg: string, e: unknown): boolean {
+  const code = (e as NodeJS.ErrnoException | null)?.code;
+  if (code === 'ENAMETOOLONG') return true;
+  return code === 'ENOENT' && /\s/.test(arg);
+}
+
+function inputError(arg: string, e: unknown): string {
+  if (!looksLikeText(arg, e)) return `${arg}: ${inputErrorMessage(e)}`;
+  const start = arg.trim().split('\n', 1)[0] ?? '';
+  const shown = start.length > 120 || start !== arg.trim() ? `${start.slice(0, 120)}…` : start;
+  return `"${shown}": no such file — arguments are file names; to clean text, pipe it in or copy it and use --clipboard`;
 }
 
 /**
@@ -168,7 +188,7 @@ async function collect(inv: Invocation): Promise<{ docs: SectionedDoc[]; failed:
     try {
       docs.push(await extractFromFile(file, extract));
     } catch (e) {
-      writeErr(`slimdoc: ${file}: ${inputErrorMessage(e)}`);
+      writeErr(`slimdoc: ${inputError(file, e)}`);
       failed = true;
     }
   }

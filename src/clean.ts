@@ -62,6 +62,10 @@ const LEADING_BULLET = new RegExp(
   'gm',
 );
 
+/** Box-drawing characters after the margin mean a table, a tree or a diagram. */
+const BORDERED_LINE = /^ {0,3}│[^\u2500-\u257f]*$/;
+const BORDER = /^ {0,3}│ ?/;
+
 const HEADING_LINE = /^[ \t]{0,3}#{1,6}(?:[ \t]|$)/;
 const RULE_LINE = /^ {0,3}(?:=+|-+|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$/;
 const LINK_REF_DEF = /^[ \t]{0,3}\[[^\]\n]+\]:/;
@@ -71,6 +75,8 @@ export function clean(text: string, options?: Partial<CleanOptions>): string {
   const store = createProtection();
 
   let s = stripSentinels(text).replace(LINE_BREAK, '\n');
+  // Before `protect`, so that a code fence behind the margin is recognised as one.
+  if (opts.stripBorders) s = stripBorders(s);
   if (opts.preserveCode) s = protect(s, store);
   if (opts.stripInvisible) s = stripInvisible(s);
   if (opts.normalizeUnicode) s = s.normalize('NFKC');
@@ -108,6 +114,18 @@ export function cleanWithStats(
 
 function blankLineLimit(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 1;
+}
+
+/**
+ * Drop the margin from text copied out of a terminal box. All or nothing, because `│`
+ * is also content: one line without it, or with another box character, and nothing is
+ * touched. The first line is exempt because a selection usually starts after its margin.
+ */
+function stripBorders(text: string): string {
+  const lines = text.trim().split('\n');
+  const filled = lines.slice(1).filter((line) => line.trim() !== '');
+  if (filled.length < 2 || !filled.every((line) => BORDERED_LINE.test(line))) return text;
+  return lines.map((line) => line.replace(BORDER, '')).join('\n');
 }
 
 /**
